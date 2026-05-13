@@ -1,0 +1,601 @@
+from pydantic import BaseModel, field_validator, computed_field
+from typing import Any, Dict, List, Optional, Union
+from datetime import datetime, date
+
+class UserCreate(BaseModel):
+    username: str
+    password: str
+    email: str
+    role: str
+
+class UserResponse(BaseModel):
+    username: str
+    email: str
+    role: str
+
+    class Config:
+        orm_mode = True
+
+class ApproveUsersRequest(BaseModel):
+    user_ids: List[int]
+    role: str
+    admin_id: int
+
+class ActivityLogBase(BaseModel):
+    username: str
+    email: str
+    role: Optional[str] = None
+    activity: str
+
+class ActivityLogCreate(ActivityLogBase):
+    timestamp: Optional[datetime] = None  
+
+class ActivityLogResponse(ActivityLogBase):
+    timestamp: datetime
+
+    class Config:
+        orm_mode = True
+    
+class PaginatedLogsResponse(BaseModel):
+    items: List[ActivityLogResponse]
+    page: int
+    page_size: int
+    total_pages: int
+
+class DeleteAuditsRequest(BaseModel):
+    ids: Union[str, List[str]]
+
+class DateCleanupMixin(BaseModel):
+
+    @field_validator("start_date", "end_date", "next_cycle", "contract_expiry", "next_review_date", "due_date", mode="before", check_fields=False)
+    @classmethod
+    def empty_string_to_none(cls, v):
+        if v == "" or v is None:
+            return None
+        return v
+
+class AuditCreate(DateCleanupMixin):
+    client_name: str
+    description: Optional[str] = None
+    status: str
+    infosec_status: str
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    entity: Optional[str] = None
+
+class AuditUpdate(DateCleanupMixin):
+    client_name: Optional[str] = None
+    description: Optional[str] = None
+    status: Optional[str] = None
+    infosec_status: Optional[str] = None
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    entity: Optional[str] = None
+
+class TprmAuditCreate(DateCleanupMixin):
+    vendor_name: str
+    description: Optional[str] = None
+    status: str
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    entity: Optional[str] = None
+
+class TprmAuditUpdate(DateCleanupMixin):
+    vendor_name: Optional[str] = None
+    description: Optional[str] = None
+    status: Optional[str] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    entity: Optional[str] = None
+
+class ComplianceAuditCreate(DateCleanupMixin):
+    audit_name: str
+    description: Optional[str] = None
+    date_of_issue: Optional[date] = None
+    next_cycle: Optional[date] = None
+    file_url: Optional[str] = None
+    entity: Optional[str] = None
+
+class ComplianceAuditUpdate(DateCleanupMixin):
+    audit_name: Optional[str] = None
+    description: Optional[str] = None
+    date_of_issue: Optional[date] = None
+    next_cycle: Optional[date] = None
+    file_url: Optional[str] = None
+    entity: Optional[str] = None
+
+class AddColumnRequest(BaseModel):
+    entity: str
+    column_name: str
+    data_type: str
+    choices: Optional[List[str]] = None
+
+class RiskItemRequest(BaseModel):
+    entity: str
+    risk_data: Dict[str, Any]
+
+class BulkDeleteRequest(BaseModel):
+    risk_ids: List[int]
+
+class FolderBase(BaseModel):
+    name: str
+    parent_id: Optional[int] = None
+
+class FolderCreate(FolderBase):
+    pass
+
+class FolderRead(FolderBase):
+    id: int
+    created_at: datetime
+    created_by_id: Optional[int]
+
+    class Config:
+        from_attributes = True
+
+class DocumentRead(BaseModel):
+    id: int
+    name: str
+    file_path: str
+    mime_type: Optional[str]
+    size_bytes: int
+    folder_id: Optional[int]
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class InventoryContent(BaseModel):
+    current_folder_id: Optional[int]
+    breadcrumbs: List[FolderRead]
+    subfolders: List[FolderRead]
+    documents: List[DocumentRead]
+
+# class FrameworkCreate(BaseModel):
+#     name: str
+#     description: Optional[str] = None
+#     date_of_issue: Optional[date] = None
+#     next_cycle: Optional[date] = None
+#     file_url: Optional[str] = None
+#     type: Optional[str] = None
+#     entity_type: str
+#     status: str = "Pending"
+
+# Add this near FrameworkCreate
+class FrameworkUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    type: Optional[str] = None
+    status: Optional[str] = None
+    date_of_issue: Optional[date] = None 
+    next_cycle: Optional[date] = None
+    file_url: Optional[str] = None
+    custom_attributes_schema: Optional[dict] = None
+    is_starred: Optional[bool] = None
+
+# Update FrameworkCreate
+class FrameworkCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+    type: Optional[str] = None
+    entity_type: str
+    status: str = "Pending"
+    template_name: Optional[str] = None # NEW: Flag to trigger Excel read
+    custom_attributes_schema: Optional[dict] = None
+
+class EvidenceCreate(BaseModel):
+    evidence_type: str
+    period: Optional[str] = None
+    reviewer: Optional[str] = None
+    document_id: Optional[int] = None
+
+class ControlCreate(BaseModel):
+    control_code: str
+    name: str
+    description: Optional[str]
+    domain: Optional[str]
+    type: Optional[str]
+    owner: Optional[str]
+    frequency: Optional[str]
+    custom_attributes: Optional[dict] = None
+
+class ControlUpdate(BaseModel):
+    owner: Optional[str] = None
+    frequency: Optional[str] = None
+    applicability_status: Optional[str] = None
+    test_of_design: Optional[str] = None
+    test_of_effectiveness: Optional[str] = None
+    control_status: Optional[str] = None
+    tod_evidence_ids: Optional[List[int]] = None
+    toe_evidence_ids: Optional[List[int]] = None
+    
+    name: Optional[str] = None
+    description: Optional[str] = None
+    type: Optional[str] = None
+    domain: Optional[str] = None
+    reference: Optional[str] = None
+    evidence_types: Optional[str] = None
+    custom_attributes: Optional[dict] = None
+
+class ControlCreateSingle(BaseModel):
+    control_code: str
+    name: str
+    description: Optional[str] = None
+    type: Optional[str] = None
+    domain: Optional[str] = None
+    owner: Optional[str] = None
+    custom_attributes: Optional[dict] = None
+
+class DocumentResponse(BaseModel):
+    id: int
+    name: str
+
+    # We add this computed field so the frontend code (report.document.url) works automatically
+    @computed_field
+    def url(self) -> str:
+        return f"/inventory/view/{self.id}"
+
+    class Config:
+        from_attributes = True
+
+class VaptReportBase(BaseModel):
+    critical_score: int = 0
+    high_score: int = 0
+    medium_score: int = 0
+    low_score: int = 0
+    informational_score: int = 0
+    document_id: Optional[int] = None
+
+class VaptReportCreate(VaptReportBase):
+    pass
+
+class VaptReportUpdate(VaptReportBase):
+    pass
+
+class VaptReportResponse(VaptReportBase):
+    id: int
+    vapt_section_id: int
+    # Optional: Include document details if needed
+    document: Optional[DocumentResponse] = None
+
+    class Config:
+        from_attributes = True
+
+class VaptSectionResponse(BaseModel):
+    id: int
+    name: str
+    reports: List[VaptReportResponse] = []
+
+    class Config:
+        from_attributes = True
+
+class VaptEntityBase(BaseModel):
+    entity: str
+    status: str
+    type: str
+    start_date: Optional[date] = None
+    closure_date: Optional[date] = None
+
+class VaptEntityCreate(VaptEntityBase):
+    pass
+
+class VaptEntityUpdate(BaseModel):
+    entity: Optional[str] = None
+    status: Optional[str] = None
+    type: Optional[str] = None
+    start_date: Optional[date] = None
+    closure_date: Optional[date] = None
+
+class VaptEntityResponse(VaptEntityBase):
+    id: int
+    # We now return sections, which contain reports
+    sections: List[VaptSectionResponse] = []
+
+    class Config:
+        from_attributes = True
+
+# --- NEW TPRM SCHEMAS ---
+
+class VendorBase(BaseModel):
+    name: str
+    category: Optional[str] = None
+    risk_tier: Optional[str] = "Low"
+    contact_name: Optional[str] = None
+    contact_email: Optional[str] = None
+    contract_expiry: Optional[date] = None
+    notes: Optional[str] = None
+    scope_of_work: Optional[str] = None
+    nature_of_deliverables: Optional[str] = None
+    business_unit: Optional[str] = None
+    business_spoc: Optional[str] = None
+
+class VendorCreate(VendorBase, DateCleanupMixin):
+    entity: str
+
+class VendorUpdate(DateCleanupMixin):
+    name: Optional[str] = None
+    category: Optional[str] = None
+    risk_tier: Optional[str] = None
+    contact_name: Optional[str] = None
+    contact_email: Optional[str] = None
+    contract_expiry: Optional[date] = None
+    notes: Optional[str] = None
+    entity: Optional[str] = None
+
+class VendorResponse(VendorBase):
+    id: int
+    entity_type: Optional[str] = None
+    created_at: datetime
+    class Config:
+        from_attributes = True
+
+class AssessmentBase(BaseModel):
+    title: str
+    description: Optional[str] = None
+    assessment_type: str
+    status: str = "Planned"
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    next_review_date: Optional[date] = None
+    conducted_by: Optional[str] = None
+    outcome: str = "Pending"
+    initiator_id: Optional[int] = None
+    grc_approval_status: str = "Pending"
+    admin_approval_status: str = "Pending"
+    questionnaire_template_id: Optional[int] = None
+    total_score: Optional[int] = None
+
+class AssessmentCreate(AssessmentBase, DateCleanupMixin):
+    vendor_id: int
+    entity: str
+
+class AssessmentUpdate(DateCleanupMixin):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    assessment_type: Optional[str] = None
+    status: Optional[str] = None
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    next_review_date: Optional[date] = None
+    conducted_by: Optional[str] = None
+    outcome: Optional[str] = None
+    entity: Optional[str] = None
+    grc_approval_status: Optional[str] = None
+    admin_approval_status: Optional[str] = None
+    questionnaire_template_id: Optional[int] = None
+    total_score: Optional[int] = None
+
+class AssessmentResponse(AssessmentBase):
+    id: int
+    vendor_id: int
+    entity_type: Optional[str] = None
+    created_at: datetime
+    class Config:
+        from_attributes = True
+
+class FindingBase(BaseModel):
+    title: str
+    description: Optional[str] = None
+    severity: str
+    status: str = "Open"
+    due_date: Optional[date] = None
+    owner: Optional[str] = None
+    vendor_remediation_notes: Optional[str] = None
+    remediation_submitted_at: Optional[datetime] = None
+    treatment_decision: Optional[str] = None
+
+class FindingCreate(FindingBase, DateCleanupMixin):
+    assessment_id: int
+
+class FindingUpdate(DateCleanupMixin):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    severity: Optional[str] = None
+    status: Optional[str] = None
+    due_date: Optional[date] = None
+    owner: Optional[str] = None
+    vendor_remediation_notes: Optional[str] = None
+    remediation_submitted_at: Optional[datetime] = None
+    treatment_decision: Optional[str] = None
+
+class DocumentAttachmentResponse(BaseModel):
+    id: int
+    document_id: int
+    entity_type: str
+    entity_id: int
+    tag: Optional[str] = None
+    attached_at: datetime
+    document: Optional[DocumentRead] = None
+
+    class Config:
+        from_attributes = True
+
+class AttachDocumentRequest(BaseModel):
+    document_id: int
+    tag: Optional[str] = "Finding Evidence"
+
+class FindingResponse(FindingBase):
+    id: int
+    assessment_id: int
+    created_at: datetime
+    attachments: List[DocumentAttachmentResponse] = []
+    
+    class Config:
+        from_attributes = True
+
+class ExternalRepositoryBase(BaseModel):
+    name: str
+    url: str
+    repo_type: str
+
+class ExternalRepositoryCreate(ExternalRepositoryBase):
+    pass
+
+class ExternalRepositoryUpdate(BaseModel):
+    name: Optional[str] = None
+    url: Optional[str] = None
+    repo_type: Optional[str] = None
+
+class ExternalRepositoryResponse(ExternalRepositoryBase):
+    id: int
+    created_by_id: Optional[int] = None
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+class VendorIntakeCreate(BaseModel):
+    vendor_name: str
+    vendor_id: Optional[int] = None
+    business_owner_name: str
+    business_owner_department: str
+    business_owner_email: str
+    responses: Optional[dict] = None
+    entity_type: Optional[str] = None
+    initiator_id: Optional[int] = None
+
+class VendorIntakeUpdate(BaseModel):
+    responses: Optional[dict] = None
+    calculated_risk_score: Optional[int] = None
+    calculated_risk_tier: Optional[str] = None
+    status: Optional[str] = None
+    vendor_id: Optional[int] = None
+
+class VendorIntakeResponse(BaseModel):
+    id: int
+    vendor_name: str
+    vendor_id: Optional[int] = None
+    business_owner_name: str
+    business_owner_department: str
+    business_owner_email: str
+    responses: Optional[dict] = None
+    calculated_risk_score: Optional[int] = None
+    calculated_risk_tier: Optional[str] = None
+    status: str
+    initiator_id: int
+    entity_type: Optional[str] = None
+    created_at: datetime
+    class Config:
+        from_attributes = True
+
+class RiskScoringRuleCreate(BaseModel):
+    question_key: str
+    answer_value: str
+    score: int
+    entity_type: Optional[str] = None
+
+class RiskScoringRuleResponse(RiskScoringRuleCreate):
+    id: int
+    class Config:
+        from_attributes = True
+
+class RiskThresholdCreate(BaseModel):
+    tier_name: str
+    min_score: int
+    max_score: Optional[int] = None
+    entity_type: Optional[str] = None
+
+class RiskThresholdResponse(RiskThresholdCreate):
+    id: int
+    class Config:
+        from_attributes = True
+
+class QuestionChoiceCreate(BaseModel):
+    text: str
+
+class QuestionChoiceResponse(QuestionChoiceCreate):
+    id: int
+    question_id: int
+    class Config:
+        from_attributes = True
+
+class QuestionCreate(BaseModel):
+    text: str
+    question_type: str
+    is_required: bool = True
+    order: int = 0
+    choices: Optional[List[QuestionChoiceCreate]] = None
+
+class QuestionResponse(BaseModel):
+    id: int
+    template_id: int
+    text: str
+    question_type: str
+    is_required: bool
+    order: int
+    choices: List[QuestionChoiceResponse] = []
+    class Config:
+        from_attributes = True
+
+class IntakeQuestionChoiceCreate(BaseModel):
+    text: str
+
+class IntakeQuestionChoiceResponse(IntakeQuestionChoiceCreate):
+    id: int
+    intake_question_id: int
+    class Config:
+        from_attributes = True
+
+class IntakeQuestionCreate(BaseModel):
+    question_key: str
+    text: str
+    question_type: str
+    is_required: bool = True
+    order: int = 0
+    entity_type: Optional[str] = None
+    choices: Optional[List[IntakeQuestionChoiceCreate]] = None
+
+class IntakeQuestionResponse(BaseModel):
+    id: int
+    question_key: str
+    text: str
+    question_type: str
+    is_required: bool
+    order: int
+    entity_type: Optional[str] = None
+    choices: List[IntakeQuestionChoiceResponse] = []
+    class Config:
+        from_attributes = True
+
+class QuestionnaireTemplateCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+    entity_type: Optional[str] = None
+
+class QuestionnaireTemplateResponse(QuestionnaireTemplateCreate):
+    id: int
+    created_at: datetime
+    questions: List[QuestionResponse] = []
+    class Config:
+        from_attributes = True
+
+class AssessmentResponseSchemaCreate(BaseModel):
+    question_id: int
+    answer_text: Optional[str] = None
+    document_id: Optional[int] = None
+
+class AssessmentResponseSchemaResponse(AssessmentResponseSchemaCreate):
+    id: int
+    assessment_id: int
+    submitted_at: datetime
+    reviewer_status: str
+    reviewer_score: Optional[int] = None
+    class Config:
+        from_attributes = True
+
+class AssessmentResponseReviewUpdate(BaseModel):
+    reviewer_status: str
+    reviewer_score: Optional[int] = None
+
+class ExternalAccessLinkResponse(BaseModel):
+    id: int
+    token: str
+    entity_type: str
+    entity_id: int
+    email_sent_to: str
+    expires_at: datetime
+    is_used: bool
+    created_at: datetime
+    class Config:
+        from_attributes = True
